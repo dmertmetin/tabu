@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f4bd0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tabu">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tabu</title>
+<style>
+/* Renk belirteçleri: açık tema varsayılan, koyu tema sistem ayarına göre */
+:root{--bg:#eef0f6;--ink:#1c2340;--mut:#5d6585;--panel:#fff;--line:#d5d9e8;--pri:#2f4bd0;--ok:#14825f;--bad:#c93a3f;--pas:#a8680a;--onacc:#fff;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121830;--ink:#eef0f8;--mut:#9aa3c7;--panel:#1c2444;--line:#2f3a64;--pri:#8ea0ff;--ok:#3ccf9d;--bad:#ff8085;--pas:#f0b04a;--onacc:#101530}}
+:root[data-theme="dark"]{--bg:#121830;--ink:#eef0f8;--mut:#9aa3c7;--panel:#1c2444;--line:#2f3a64;--pri:#8ea0ff;--ok:#3ccf9d;--bad:#ff8085;--pas:#f0b04a;--onacc:#101530}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:.2em 0 .5em}
+h1{font-size:2.4rem}
+.mut{color:var(--mut)}
+.stack{display:grid;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end;margin-top:14px}
+.btn{font:inherit;font-weight:600;border:1.5px solid transparent;border-radius:12px;padding:12px 18px;min-height:46px;background:var(--pri);color:var(--onacc);cursor:pointer}
+.btn.sec{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sm{padding:6px 12px;min-height:36px;font-size:.9rem}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px;width:100%}
+label{display:block;font-weight:600;margin:10px 0 4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.score div{padding:10px;border-radius:12px;border:1.5px solid var(--line);text-align:center;background:var(--panel)}
+.score .on{border-color:var(--pri);box-shadow:inset 0 0 0 1.5px var(--pri)}
+.score b{display:block;font:700 2rem Georgia,serif}
+.err{background:#fde8e8;color:#8a1c20;border-radius:10px;padding:10px;margin:10px 0}
+.okmsg{background:#def5ec;color:#0c5a41;border-radius:10px;padding:10px;margin:10px 0}
+.chip{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px;font-size:.85rem}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper output{font:700 1.4rem Georgia,serif;min-width:5ch;text-align:center}
+/* Oyun ekranı */
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.time{font:700 2.8rem/1 Georgia,serif;font-variant-numeric:tabular-nums}
+.time.low{color:var(--bad)}
+/* Tabu kartı: kırmızı bantta ana kelime, altında yasaklılar */
+.tcard{background:#fffdf6;color:#1c2340;border-radius:18px;overflow:hidden;border:1px solid #e6dfc9;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.tgt{background:#b3262c;color:#fff;font:700 clamp(1.8rem,8vw,2.8rem)/1.1 Georgia,serif;text-align:center;padding:22px 12px;word-break:break-word}
+.tcard ul{list-style:none;margin:0;padding:6px 18px 12px}
+.tcard li{font-size:clamp(1.15rem,5vw,1.6rem);font-weight:600;text-align:center;padding:9px 0;border-bottom:1px solid #e6dfc9;word-break:break-word}
+.tcard li:last-child{border-bottom:0}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.acts .btn{padding:18px 6px;font-size:1.05rem}
+.ok{background:var(--ok)}.bad{background:var(--bad)}.pas{background:var(--pas)}
+.overlay{position:fixed;inset:0;background:rgba(10,14,30,.62);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.box{background:var(--panel);border-radius:16px;padding:18px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
+textarea{min-height:160px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+<!-- ANA MENÜ -->
+<section id="home" class="screen">
+  <h1>Tabu</h1>
+  <div id="homeScore" class="score"></div>
+  <p id="homeInfo" class="mut"></p>
+  <div class="stack">
+    <button id="goStart" class="btn">Oyunu başlat</button>
+    <button id="goCards" class="btn sec">Kartlar</button>
+    <button id="goSet" class="btn sec">Ayarlar</button>
+    <button id="resetScores" class="btn sec">Skoru sıfırla</button>
+    <button id="resetPool" class="btn sec">Kart havuzunu sıfırla</button>
+  </div>
+</section>
+
+<!-- AYARLAR -->
+<section id="settings" class="screen" hidden>
+  <h2>Ayarlar</h2>
+  <div class="panel">
+    <label>Tur süresi</label>
+    <div class="stepper">
+      <button id="durMinus" class="btn sec">−30 sn</button><output id="dur"></output><button id="durPlus" class="btn sec">+30 sn</button>
+    </div>
+    <label for="sCorrect">Doğru puanı</label><input id="sCorrect" type="number" min="1" max="10">
+    <label for="sPenalty">Tabu cezası</label>
+    <select id="sPenalty"><option value="1">−1 puan</option><option value="0">0 puan</option></select>
+    <label for="sPass">Tur başına pas hakkı (0–10)</label><input id="sPass" type="number" min="0" max="10">
+  </div>
+  <div class="panel">
+    <label for="t0">1. takımın adı</label><input id="t0" maxlength="20">
+    <label for="t1">2. takımın adı</label><input id="t1" maxlength="20">
+  </div>
+  <button class="btn back">Ana menü</button>
+</section>
+
+<!-- KARTLAR -->
+<section id="cards" class="screen" hidden>
+  <h2>Kartlar</h2>
+  <div class="panel">
+    <h3 id="formTitle">Yeni kart</h3>
+    <label for="fT">Ana kelime</label><input id="fT" maxlength="30">
+    <label for="f0">Yasaklı kelimeler (4 tane)</label>
+    <div class="stack"><input id="f0" maxlength="30" placeholder="1. yasaklı"><input id="f1" maxlength="30" placeholder="2. yasaklı"><input id="f2" maxlength="30" placeholder="3. yasaklı"><input id="f3" maxlength="30" placeholder="4. yasaklı"></div>
+    <div id="formMsg" role="alert"></div>
+    <div class="row end"><button id="fCancel" class="btn sec" hidden>Vazgeç</button><button id="fSave" class="btn">Kartı kaydet</button></div>
+  </div>
+  <div class="row" style="margin-bottom:14px">
+    <button id="bExport" class="btn sec">Dışa aktar (JSON)</button><button id="bImport" class="btn sec">İçe aktar (JSON)</button>
+  </div>
+  <div class="panel"><h3 id="listTitle"></h3><div id="list"></div></div>
+  <button class="btn back">Ana menü</button>
+</section>
+
+<!-- TUR ÖNCESİ -->
+<section id="ready" class="screen" hidden>
+  <h2 id="rTeam"></h2>
+  <p>Anlatıcı kartı okur ama ana kelimeyi ve yasaklı kelimeleri söyleyemez. Hazır olunca turu başlatın.</p>
+  <div id="rScore" class="score"></div>
+  <div class="stack"><button id="rStart" class="btn">Turu başlat</button><button class="btn sec back">Ana menü</button></div>
+</section>
+
+<!-- AKTİF TUR -->
+<section id="game" class="screen" hidden>
+  <div class="hud"><strong id="gTeam"></strong><span id="gPass" class="chip"></span></div>
+  <div class="hud"><span id="time" class="time"></span><button id="gStop" class="btn sec sm">Turu bitir</button></div>
+  <div id="gScore" class="score"></div>
+  <div class="tcard"><div id="tgt" class="tgt"></div><ul id="forb"></ul></div>
+  <div class="acts">
+    <button id="aBad" class="btn bad">Tabu</button><button id="aPas" class="btn pas">Pas</button><button id="aOk" class="btn ok">Doğru</button>
+  </div>
+</section>
+
+<!-- TUR SONU -->
+<section id="end" class="screen" hidden>
+  <h2 id="eTitle"></h2>
+  <p id="eDelta"></p>
+  <div id="eScore" class="score"></div>
+  <div id="eGroups" class="panel"></div>
+  <div class="stack"><button id="eNext" class="btn">Sıradaki takıma geç</button><button class="btn sec back">Ana menü</button></div>
+</section>
+</main>
+<div id="modal" class="overlay" hidden><div id="mbox" class="box" role="dialog" aria-modal="true"></div></div>
+
+<script>
+(() => {
+'use strict';
+/* ---------- VERİ KATMANI ---------- */
+const KEY = 'tabu_v1';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const SEED = [['Kahve',['Fincan','Sıcak','Çekirdek','Türk']],['Bisiklet',['Pedal','Tekerlek','Gidon','Sürmek']],
+ ['Pasta',['Doğum günü','Tatlı','Mum','Krema']],['Okyanus',['Deniz','Büyük','Tuzlu','Su']],
+ ['Gözlük',['Göz','Cam','Takmak','Numara']],['Uçak',['Havaalanı','Pilot','Kanat','Uçmak']],
+ ['Kütüphane',['Kitap','Ödünç','Okumak','Sessiz']],['Şemsiye',['Yağmur','Açmak','Islanmak','Sap']]];
+// Varsayılan durum
+function defaults() {
+  return { cards: SEED.map(([t, f]) => ({ id: uid(), target: t, forbidden: f })),
+    usedCardIds: [], scores: [0, 0], turn: 0,
+    settings: { duration: 60, correct: 1, penalty: 1, passes: 3, teams: ['A Takımı', 'B Takımı'] } };
+}
+// localStorage'dan yükle (bozuk veri varsa varsayılana dön)
+function load() {
+  const d = defaults();
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY));
+    if (r && Array.isArray(r.cards)) {
+      Object.assign(d, r);
+      d.settings = Object.assign(defaults().settings, r.settings);
+      if (!Array.isArray(d.usedCardIds)) d.usedCardIds = [];
+      if (!Array.isArray(d.scores) || d.scores.length !== 2) d.scores = [0, 0];
+    }
+  } catch (e) { /* depolama kapalı veya bozuk: varsayılanlarla devam */ }
+  return d;
+}
+let S = load();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const $ = s => document.querySelector(s);
+const tn = i => S.settings.teams[i];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* ---------- YARDIMCILAR ---------- */
+// Güvenli DOM üretici (innerHTML kullanılmaz)
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), props[k]);
+    else e.setAttribute(k, props[k]);
+  }
+  kids.flat().filter(c => c != null && c !== false).forEach(c => e.append(c));
+  return e;
+}
+const RENDER = { home: rHome, settings: rSet, cards: rCards, ready: rReady, game: () => {}, end: () => {} };
+function show(name) {
+  document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== name; });
+  RENDER[name](); window.scrollTo(0, 0);
+}
+function renderScore(el, active) {
+  el.replaceChildren(...[0, 1].map(i => h('div', { class: i === active ? 'on' : '' }, h('span', {}, tn(i)), h('b', {}, String(S.scores[i])))));
+}
+// Sayfa içi modal (alert/confirm yerine)
+function modal(title, body, btns) {
+  const kids = [].concat(body).map(b => typeof b === 'string' ? h('p', {}, b) : b);
+  $('#mbox').replaceChildren(h('h2', {}, title), ...kids,
+    h('div', { class: 'row end' }, ...btns.map(b => h('button', { class: 'btn ' + (b.c || ''), onclick: () => { if (!b.keep) closeM(); if (b.f) b.f(); } }, b.t))));
+  $('#modal').hidden = false;
+}
+const closeM = () => { $('#modal').hidden = true; };
+
+/* ---------- KART DOĞRULAMA ---------- */
+const norm = s => String(s).trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
+// Hata varsa mesaj, yoksa null döner. ignoreId: düzenlenen kartın kendisi
+function validate(target, forb, ignoreId) {
+  const t = norm(target), f = forb.map(norm);
+  if (!t) return 'Ana kelime boş bırakılamaz.';
+  for (let i = 0; i < 4; i++) if (!f[i]) return (i + 1) + '. yasaklı kelime boş. 4 yasaklı kelimenin hepsini doldurun.';
+  for (let i = 0; i < 4; i++) if (f[i] === t) return (i + 1) + '. yasaklı kelime ana kelimeyle aynı olamaz.';
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++)
+    if (f[i] === f[j]) return (i + 1) + '. ve ' + (j + 1) + '. yasaklı kelimeler aynı. Yasaklı kelimeler birbirinden farklı olmalı.';
+  if (S.cards.some(c => c.id !== ignoreId && norm(c.target) === t)) return 'Bu ana kelimeyle zaten bir kart var.';
+  return null;
+}
+
+/* ---------- ANA MENÜ ---------- */
+function rHome() {
+  renderScore($('#homeScore'), S.turn);
+  const n = S.cards.length;
+  $('#homeInfo').textContent = n ? 'Havuzda ' + n + ' kart var, ' + S.usedCardIds.length + ' tanesi kullanıldı. Sıra: ' + tn(S.turn) + '.'
+    : 'Oyunu başlatmak için en az 1 kart ekleyin.';
+  $('#goStart').disabled = n === 0;
+}
+document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => show('home')));
+$('#goStart').onclick = () => { if (S.cards.length) show('ready'); };
+$('#goCards').onclick = () => show('cards');
+$('#goSet').onclick = () => show('settings');
+$('#resetScores').onclick = () => modal('Skoru sıfırla', 'İki takımın puanı 0 olacak.', [
+  { t: 'Vazgeç', c: 'sec' }, { t: 'Sıfırla', f: () => { S.scores = [0, 0]; S.turn = 0; save(); rHome(); } }]);
+$('#resetPool').onclick = () => modal('Kart havuzunu sıfırla', 'Kullanılmış tüm kartlar yeniden çekilebilir olacak.', [
+  { t: 'Vazgeç', c: 'sec' }, { t: 'Sıfırla', f: () => { S.usedCardIds = []; save(); rHome(); } }]);
+
+/* ---------- AYARLAR ---------- */
+function rSet() {
+  const s = S.settings;
+  $('#dur').textContent = s.duration + ' sn';
+  $('#durMinus').disabled = s.duration <= 30; $('#durPlus').disabled = s.duration >= 300;
+  $('#sCorrect').value = s.correct; $('#sPenalty').value = s.penalty; $('#sPass').value = s.passes;
+  $('#t0').value = s.teams[0]; $('#t1').value = s.teams[1];
+}
+$('#durMinus').onclick = () => { S.settings.duration = clamp(S.settings.duration - 30, 30, 300); save(); rSet(); };
+$('#durPlus').onclick = () => { S.settings.duration = clamp(S.settings.duration + 30, 30, 300); save(); rSet(); };
+$('#sCorrect').onchange = e => { S.settings.correct = clamp(parseInt(e.target.value, 10) || 1, 1, 10); save(); rSet(); };
+$('#sPass').onchange = e => { const v = parseInt(e.target.value, 10); S.settings.passes = clamp(isNaN(v) ? 3 : v, 0, 10); save(); rSet(); };
+$('#sPenalty').onchange = e => { S.settings.penalty = e.target.value === '0' ? 0 : 1; save(); };
+['t0', 't1'].forEach((id, i) => $('#' + id).addEventListener('input', e => {
+  S.settings.teams[i] = e.target.value.trim() || (i ? 'B Takımı' : 'A Takımı'); save();
+}));
+
+/* ---------- KART YÖNETİMİ ---------- */
+let editingId = null;
+const fields = () => [$('#f0'), $('#f1'), $('#f2'), $('#f3')];
+function formMsg(text, ok) { $('#formMsg').replaceChildren(text ? h('div', { class: ok ? 'okmsg' : 'err' }, text) : ''); }
+function clearForm() {
+  editingId = null; $('#fT').value = ''; fields().forEach(f => { f.value = ''; });
+  $('#formTitle').textContent = 'Yeni kart'; $('#fCancel').hidden = true;
+}
+function rCards() {
+  $('#listTitle').textContent = 'Kart listesi (' + S.cards.length + ')';
+  $('#list').replaceChildren(...(S.cards.length ? S.cards.map(c => h('div', { class: 'item' },
+    h('div', {}, h('strong', {}, c.target), h('div', {}, ...c.forbidden.map(w => h('span', { class: 'chip' }, w)))),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn sec sm', onclick: () => editCard(c) }, 'Düzenle'),
+      h('button', { class: 'btn sec sm', onclick: () => delCard(c) }, 'Sil'))))
+    : [h('p', { class: 'mut' }, 'Henüz kart yok. Yukarıdaki formdan ilk kartı ekleyin.')]));
+}
+function editCard(c) {
+  editingId = c.id; $('#fT').value = c.target; fields().forEach((f, i) => { f.value = c.forbidden[i]; });
+  $('#formTitle').textContent = 'Kartı düzenle'; $('#fCancel').hidden = false; formMsg(''); $('#fT').focus();
+}
+function delCard(c) {
+  modal('Kartı sil', '“' + c.target + '” kartı silinecek.', [{ t: 'Vazgeç', c: 'sec' }, { t: 'Sil', f: () => {
+    S.cards = S.cards.filter(x => x.id !== c.id); S.usedCardIds = S.usedCardIds.filter(id => id !== c.id);
+    if (editingId === c.id) clearForm(); save(); rCards(); } }]);
+}
+$('#fCancel').onclick = () => { clearForm(); formMsg(''); };
+$('#fSave').onclick = () => {
+  const t = $('#fT').value, f = fields().map(i => i.value);
+  const err = validate(t, f, editingId);
+  if (err) { formMsg(err); return; }
+  const data = { target: t.trim(), forbidden: f.map(s => s.trim()) };
+  if (editingId) Object.assign(S.cards.find(c => c.id === editingId), data);
+  else S.cards.push(Object.assign({ id: uid() }, data));
+  save(); clearForm(); formMsg('Kart kaydedildi.', true); rCards();
+};
+
+/* ---------- JSON DIŞA / İÇE AKTARMA ---------- */
+function importData(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return 'Geçersiz JSON: metin okunamadı.'; }
+  const arr = Array.isArray(data) ? data : data && data.cards;
+  if (!Array.isArray(arr)) return 'JSON içinde kart listesi bulunamadı.';
+  let ok = 0, skip = 0;
+  arr.forEach(x => {
+    const f = x && Array.isArray(x.forbidden) ? x.forbidden.map(v => v == null ? '' : String(v)) : [];
+    const t = x && x.target != null ? String(x.target) : '';
+    if (f.length === 4 && !validate(t, f, null)) { S.cards.push({ id: uid(), target: t.trim(), forbidden: f.map(s => s.trim()) }); ok++; }
+    else skip++;
+  });
+  save(); rCards();
+  return ok + ' kart eklendi, ' + skip + ' kart geçersiz veya tekrar olduğu için atlandı.';
+}
+function jsonPanel(exporting) {
+  const ta = h('textarea', { 'aria-label': 'Kart JSON verisi' });
+  const msg = h('p', { class: 'mut' }, exporting ? 'Metni kopyalayın veya dosya olarak indirin.' : 'JSON’u yapıştırın ya da dosyadan yükleyin.');
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: '' });
+  file.onchange = () => { const r = new FileReader(); r.onload = () => { ta.value = r.result; msg.textContent = 'Dosya okundu. İçe aktarabilirsiniz.'; }; if (file.files[0]) r.readAsText(file.files[0]); };
+  if (exporting) ta.value = JSON.stringify({ app: 'tabu', version: 1, cards: S.cards.map(c => ({ target: c.target, forbidden: c.forbidden })) }, null, 2);
+  const btns = exporting ? [
+    { t: 'Kopyala', c: 'sec', keep: true, f: () => { ta.select(); try { document.execCommand('copy'); msg.textContent = 'Kopyalandı.'; } catch (e) { msg.textContent = 'Kopyalanamadı, metni elle seçin.'; } } },
+    { t: 'Dosya indir', c: 'sec', keep: true, f: () => { try {
+        const a = h('a', { href: URL.createObjectURL(new Blob([ta.value], { type: 'application/json' })), download: 'tabu-kartlar.json' });
+        document.body.append(a); a.click(); a.remove(); } catch (e) { msg.textContent = 'İndirme bu ortamda çalışmadı, kopyala düğmesini kullanın.'; } } },
+    { t: 'Kapat' }] : [
+    { t: 'Dosyadan yükle', c: 'sec', keep: true, f: () => file.click() },
+    { t: 'İçe aktar', keep: true, f: () => { msg.textContent = importData(ta.value); } },
+    { t: 'Kapat', c: 'sec' }];
+  modal(exporting ? 'Kartları dışa aktar' : 'Kartları içe aktar', [msg, ta, file], btns);
+}
+$('#bExport').onclick = () => jsonPanel(true);
+$('#bImport').onclick = () => jsonPanel(false);
+
+/* ---------- OYUN AKIŞI ---------- */
+function rReady() { $('#rTeam').textContent = 'Sıra: ' + tn(S.turn); renderScore($('#rScore'), S.turn); }
+// isRoundActive: tüm aksiyonların tek geçit bayrağı (race condition koruması)
+let isRoundActive = false;
+let G = { timer: null, end: 0, left: 0, passes: 0, card: null, hist: [], seen: new Set(), last: null, delta: 0, over: false };
+const fmt = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+function setBtns() {
+  // Doğru ve Tabu turda aktifken açık; Pas ayrıca pas hakkına bağlı
+  $('#aOk').disabled = !isRoundActive; $('#aBad').disabled = !isRoundActive;
+  $('#aPas').disabled = !isRoundActive || G.passes <= 0;
+}
+function renderGame() {
+  $('#gTeam').textContent = tn(S.turn) + ' anlatıyor';
+  $('#gPass').textContent = 'Kalan pas: ' + G.passes;
+  renderScore($('#gScore'), S.turn); setBtns(); renderTimer();
+}
+function renderTimer() { const t = $('#time'); t.textContent = fmt(G.left); t.classList.toggle('low', G.left <= 10000); }
+function renderCard() {
+  $('#tgt').textContent = G.card ? G.card.target : '';
+  $('#forb').replaceChildren(...(G.card ? G.card.forbidden : []).map(w => h('li', {}, w)));
+}
+function startTimer() {
+  clearInterval(G.timer);
+  G.end = Date.now() + G.left;
+  G.timer = setInterval(tick, 200);
+}
+function tick() {
+  if (!isRoundActive) return;
+  G.left = G.end - Date.now();
+  if (G.left <= 0) { G.left = 0; finishRound(); return; }  // süre bitti
+  renderTimer();
+}
+function startRound() {
+  if (!S.cards.length) return;
+  G = { timer: null, end: 0, left: S.settings.duration * 1000, passes: S.settings.passes, card: null, hist: [], seen: new Set(), last: null, delta: 0, over: false };
+  isRoundActive = true; show('game'); renderGame(); startTimer(); nextCard();
+}
+// Kullanılmamış, bu turda görülmemiş ve son çıkandan farklı kartlardan rastgele seç
+function nextCard() {
+  const used = new Set(S.usedCardIds);
+  const pool = S.cards.filter(c => !used.has(c.id) && !G.seen.has(c.id) && c.id !== G.last);
+  if (!pool.length) { pausePool(); return; }
+  const c = pool[Math.floor(Math.random() * pool.length)];
+  S.usedCardIds.push(c.id); G.seen.add(c.id); G.last = c.id; G.card = c;
+  save(); renderCard(); setBtns();
+}
+// Kartlar bitti: zamanlayıcıyı duraklat, sıfırlama seçeneği sun
+function pausePool() {
+  clearInterval(G.timer); G.left = Math.max(0, G.end - Date.now());
+  isRoundActive = false; G.card = null; renderGame(); renderCard();
+  const fresh = S.cards.some(c => !G.seen.has(c.id) && c.id !== G.last);
+  const btns = [{ t: 'Turu bitir', c: 'sec', f: finishRound }];
+  if (fresh) btns.push({ t: 'Havuzu sıfırla ve devam et', f: () => {
+    S.usedCardIds = []; save(); isRoundActive = true; startTimer(); nextCard(); renderGame(); } });
+  modal('Tüm kartlar bitti', fresh ? 'Süre duraklatıldı. Havuzu sıfırlayıp devam edebilirsiniz.' : 'Bu turda havuzdaki tüm kartlar oynandı. Turu bitirin veya yeni kart ekleyin.', btns);
+}
+function act(type) {
+  if (!isRoundActive || !G.card) return;   // süre bittiyse veya kart yoksa hiçbir şey yapma
+  const c = G.card;
+  if (type === 'pas') {
+    if (G.passes <= 0) return;
+    G.passes--; G.hist.push({ c, r: 'pas' });
+  } else {
+    const d = type === 'ok' ? S.settings.correct : -S.settings.penalty;
+    S.scores[S.turn] += d; G.delta += d; G.hist.push({ c, r: type });
+  }
+  G.card = null; save(); renderGame(); nextCard();
+}
+$('#aOk').onclick = () => act('ok');
+$('#aBad').onclick = () => act('bad');
+$('#aPas').onclick = () => act('pas');
+$('#gStop').onclick = () => { if (isRoundActive) finishRound(); };
+$('#rStart').onclick = startRound;
+
+// Turu bitir: önce bayrağı kapat ve butonları devre dışı bırak
+function finishRound() {
+  if (G.over) return; G.over = true;
+  clearInterval(G.timer); isRoundActive = false; setBtns(); closeM(); save();
+  $('#eTitle').textContent = 'Tur bitti: ' + tn(S.turn);
+  $('#eDelta').textContent = 'Bu turdaki puan: ' + (G.delta > 0 ? '+' : '') + G.delta;
+  renderScore($('#eScore'), S.turn);
+  const groups = [['ok', 'Doğru'], ['bad', 'Tabu'], ['pas', 'Pas']];
+  $('#eGroups').replaceChildren(...groups.map(([k, label]) => {
+    const l = G.hist.filter(x => x.r === k);
+    return h('div', {}, h('h3', {}, label + ' (' + l.length + ')'), l.length ? l.map(x => h('span', { class: 'chip' }, x.c.target)) : h('span', { class: 'mut' }, 'Yok'));
+  }));
+  show('end');
+}
+$('#eNext').onclick = () => { S.turn = 1 - S.turn; save(); show('ready'); };
+
+/* ---------- BAŞLAT ---------- */
+show('home');
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+})();
+</script>
+</body>
+</html>
